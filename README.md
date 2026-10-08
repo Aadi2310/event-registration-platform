@@ -16,6 +16,8 @@ Copy `.env.example` to `.env`, replace the local database passwords and `JWT_SEC
 docker compose up --build
 ```
 
+The Compose file publishes MySQL on host port `MYSQL_PORT` (default `3306`). If another local MySQL server already uses that port, set `MYSQL_PORT=3307` in `.env`; set `SERVER_PORT` similarly if host port `8080` is occupied. These host port changes do not affect container-to-container connections.
+
 The API listens at `http://localhost:8080` and the Vento UI at `http://localhost:5173`. MySQL 8, Redis 7, and Mailpit are started with health checks. Mailpit's inbox UI is at `http://localhost:8025`. Flyway creates the schema and Hibernate validates it at startup.
 
 ## Frontend
