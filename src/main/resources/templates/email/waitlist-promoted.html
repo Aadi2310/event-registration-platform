@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+  <p th:text="|Hello ${holderName},|">Hello attendee,</p>
+  <p th:text="|A place opened and your registration for ${eventTitle} is now confirmed.|">Your waitlist registration is confirmed.</p>
+  <p><a th:href="${link}" href="#">Open your ticket</a></p>
+</body>
+</html>

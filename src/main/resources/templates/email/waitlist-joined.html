@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+  <p th:text="|You joined the waitlist for ${eventTitle}.|">You joined the event waitlist.</p>
+  <p th:text="|Your current position is ${position}.|">Your waitlist position is shown above.</p>
+  <p><a th:href="${link}" href="#">View event</a></p>
+</body>
+</html>
