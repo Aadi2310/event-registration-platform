@@ -3,6 +3,8 @@ package com.aadi.event_registration.ticketing.entity;
 import com.aadi.event_registration.auth.entity.User;
 import com.aadi.event_registration.registration.entity.Registration;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -22,6 +24,7 @@ public class Ticket {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "registration_id", nullable = false)
     private Registration registration;
+    @JdbcTypeCode(SqlTypes.CHAR)
     @Column(nullable = false, unique = true, length = 36)
     private String token;
     @Column(name = "holder_name", nullable = false, length = 100)

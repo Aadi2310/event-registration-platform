@@ -1,6 +1,8 @@
 package com.aadi.event_registration.auth.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -22,9 +24,11 @@ public class RefreshToken {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
+    @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "token_hash", nullable = false, length = 64, unique = true)
     private String tokenHash;
 
+    @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "family_id", nullable = false, length = 36)
     private String familyId;
 

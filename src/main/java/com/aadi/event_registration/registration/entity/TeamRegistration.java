@@ -3,6 +3,8 @@ package com.aadi.event_registration.registration.entity;
 import com.aadi.event_registration.auth.entity.User;
 import com.aadi.event_registration.event.entity.Event;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -27,6 +29,7 @@ public class TeamRegistration {
     private Event event;
     @Column(name = "member_count", nullable = false)
     private int memberCount;
+    @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "group_token", nullable = false, unique = true, length = 36)
     private String groupToken;
     @Column(name = "members_json", nullable = false, columnDefinition = "JSON")
