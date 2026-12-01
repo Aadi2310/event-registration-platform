@@ -216,6 +216,13 @@ curl.exe -X POST http://localhost:8080/api/events `
   -d '{"title":"Community Tech Night","description":"Talks and demos","venue":"Main Hall","eventDateTime":"2027-06-10T18:00:00Z","endDate":"2027-06-10T21:00:00Z","maxCapacity":1,"waitlistCap":50,"ticketPrice":25.00}'
 ```
 
+New event submissions enter the admin moderation queue. Before attendees can discover the event, an administrator must approve it:
+
+```powershell
+curl.exe -X PATCH http://localhost:8080/api/admin/moderation/events/1/approve `
+  -H "Authorization: Bearer ADMIN_ACCESS_TOKEN"
+```
+
 Register an attendee using an account whose role is `ATTENDEE`. An empty JSON body creates an individual booking:
 
 ```powershell
