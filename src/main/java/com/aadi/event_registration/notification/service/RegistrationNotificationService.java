@@ -47,7 +47,10 @@ public class RegistrationNotificationService {
         for (Ticket ticket : tickets.findByRegistrationId(registration.getId())) {
             boolean promoted = event.type() == RegistrationDomainEvent.Type.WAITLIST_PROMOTED;
             String subject = promoted ? "Your event registration was confirmed" : "Your event ticket is confirmed";
-            String template = promoted ? "waitlist-promoted.html" : "registration-confirmed.html";
+            boolean lead = ticket.getHolderEmail().equalsIgnoreCase(registration.getUser().getEmail());
+            String template = lead
+                    ? (promoted ? "waitlist-promoted.html" : "registration-confirmed.html")
+                    : "team-ticket.html";
             String link = properties.baseUrl() + "/api/tickets/" + ticket.getToken();
             delivery.dispatch(ticket.getHolderEmail(), subject, template,
                     Map.of("eventTitle", bookingEvent.getTitle(), "holderName", ticket.getHolderName(),

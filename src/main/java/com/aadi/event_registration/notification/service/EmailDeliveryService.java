@@ -65,7 +65,7 @@ public class EmailDeliveryService {
 
     private void send(String recipient, String subject, String plain, String html) throws Exception {
         MimeMessage message = mailSender.createMimeMessage();
-        MimeMessageHelper helper = new MimeMessageHelper(message, "UTF-8");
+        MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
         helper.setFrom(properties.mail().from());
         helper.setTo(recipient);
         helper.setSubject(subject);
