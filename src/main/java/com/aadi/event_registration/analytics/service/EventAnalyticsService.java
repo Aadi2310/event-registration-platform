@@ -4,12 +4,16 @@ import com.aadi.event_registration.analytics.dto.TrackEventRequest;
 import com.aadi.event_registration.common.exception.ApiException;
 import com.aadi.event_registration.common.enums.EventStatus;
 import com.aadi.event_registration.event.repository.EventRepository;
+import com.aadi.event_registration.common.util.RedisJobLock;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -19,13 +23,18 @@ import java.time.ZoneOffset;
 
 @Service
 public class EventAnalyticsService {
+    private static final Logger log = LoggerFactory.getLogger(EventAnalyticsService.class);
     public enum Action { VIEW, REGISTRATION_START }
     private final JdbcTemplate jdbc;
     private final EventRepository events;
     private final Clock clock;
+    private final RedisJobLock jobLock;
+    private final EventAnalyticsCleanupService cleanup;
 
-    public EventAnalyticsService(JdbcTemplate jdbc, EventRepository events, Clock clock) {
+    public EventAnalyticsService(JdbcTemplate jdbc, EventRepository events, Clock clock,
+                                 RedisJobLock jobLock, EventAnalyticsCleanupService cleanup) {
         this.jdbc = jdbc; this.events = events; this.clock = clock;
+        this.jobLock = jobLock; this.cleanup = cleanup;
     }
 
     @Transactional
@@ -45,9 +54,12 @@ public class EventAnalyticsService {
     }
 
     @Scheduled(cron = "0 20 3 * * *")
-    @Transactional
     public void purgeOldDedupKeys() {
-        jdbc.update("delete from event_analytics_dedup where created_at < date_sub(utc_timestamp(3), interval 45 day)");
+        try {
+            jobLock.run("analytics-dedup-cleanup", Duration.ofMinutes(5), cleanup::purgeOldDedupKeys);
+        } catch (RuntimeException failure) {
+            log.warn("Analytics dedup cleanup failed ({})", failure.getClass().getSimpleName());
+        }
     }
 
     private static String normalizeSource(String source) {
