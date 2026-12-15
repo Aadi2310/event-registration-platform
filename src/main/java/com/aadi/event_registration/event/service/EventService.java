@@ -89,7 +89,7 @@ public class EventService {
     public EventResponse getEventById(Long id, Long userId, Role userRole) {
         Event event = eventRepository.findById(id)
                 .orElseThrow(() -> notFound());
-        boolean publicVisible = (event.getStatus() == EventStatus.PUBLISHED || event.getStatus() == EventStatus.COMPLETED)
+        boolean publicVisible = event.getStatus() == EventStatus.PUBLISHED
                 && !event.isSuppressed() && !event.isFlagged();
         boolean ownerOrAdmin = userRole == Role.ADMIN || (userRole == Role.ORGANISER && userId != null
                 && event.getOrganiser().getId().equals(userId));
@@ -264,22 +264,6 @@ public class EventService {
         event.setSuppressed(suppressed);
         event.setUpdatedAt(clock.instant());
         return EventResponse.from(eventRepository.save(event));
-    }
-
-    @Transactional
-    public void advanceLifecycle() {
-        Instant now = clock.instant();
-        for (Event event : eventRepository.findByStatusAndEventDateTimeLessThanEqual(EventStatus.PUBLISHED, now)) {
-            event.setStatus(EventStatus.ONGOING);
-            event.setUpdatedAt(now);
-            eventRepository.save(event);
-            eventRepository.expireWaitlistAtStart(event.getId(), now);
-        }
-        for (Event event : eventRepository.findByStatusAndEndDateLessThanEqual(EventStatus.ONGOING, now)) {
-            event.setStatus(EventStatus.COMPLETED);
-            event.setUpdatedAt(now);
-            eventRepository.save(event);
-        }
     }
 
     @Transactional(readOnly = true)

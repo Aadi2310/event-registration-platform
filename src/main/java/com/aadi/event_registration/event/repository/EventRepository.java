@@ -37,8 +37,11 @@ public interface EventRepository extends JpaRepository<Event, Long> {
     Page<Event> findByOrganiser_IdAndStatus(Long organiserId, EventStatus status, Pageable pageable);
     Page<Event> findByStatusAndFlaggedFalse(EventStatus status, Pageable pageable);
     Page<Event> findByFlaggedTrue(Pageable pageable);
-    List<Event> findByStatusAndEventDateTimeLessThanEqual(EventStatus status, Instant now);
-    List<Event> findByStatusAndEndDateLessThanEqual(EventStatus status, Instant now);
+    @Query("select e.id from Event e where e.status = :status and e.eventDateTime <= :now order by e.id")
+    List<Long> findDueStartIds(@Param("status") EventStatus status, @Param("now") Instant now);
+
+    @Query("select e.id from Event e where e.status = :status and e.endDate <= :now order by e.id")
+    List<Long> findDueCompletionIds(@Param("status") EventStatus status, @Param("now") Instant now);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "5000"))

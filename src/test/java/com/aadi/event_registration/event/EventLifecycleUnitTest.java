@@ -10,6 +10,8 @@ import com.aadi.event_registration.event.dto.request.UpdateEventRequest;
 import com.aadi.event_registration.event.entity.Event;
 import com.aadi.event_registration.event.repository.EventRepository;
 import com.aadi.event_registration.event.service.EventService;
+import com.aadi.event_registration.event.service.EventLifecycleService;
+import com.aadi.event_registration.event.service.EventLifecycleTransitionService;
 import com.aadi.event_registration.registration.service.RefundPolicy;
 import com.aadi.event_registration.waitlist.service.WaitlistService;
 import org.junit.jupiter.api.Test;
@@ -69,20 +71,78 @@ class EventLifecycleUnitTest {
     }
 
     @Test
+    void completedEventIsHiddenFromPublicDetailRequests() {
+        EventRepository events = mock(EventRepository.class);
+        when(events.findById(7L)).thenReturn(Optional.of(event(EventStatus.COMPLETED, 9L)));
+
+        ApiException error = assertThrows(ApiException.class,
+                () -> service(events).getEventById(7L, null, null));
+
+        assertEquals(404, error.getStatus().value());
+        assertEquals("NOT_FOUND", error.getCode());
+    }
+
+    @Test
     void lifecycleMovesPublishedEventsAndExpiresWaitlistAtStart() {
         EventRepository events = mock(EventRepository.class);
         Event due = event(EventStatus.PUBLISHED, 9L);
         due.setEventDateTime(CLOCK.instant().minusSeconds(1));
-        when(events.findByStatusAndEventDateTimeLessThanEqual(EventStatus.PUBLISHED, CLOCK.instant()))
-                .thenReturn(List.of(due));
-        when(events.findByStatusAndEndDateLessThanEqual(EventStatus.ONGOING, CLOCK.instant()))
-                .thenReturn(List.of());
+        when(events.findDueStartIds(EventStatus.PUBLISHED, CLOCK.instant())).thenReturn(List.of(7L));
+        when(events.findDueCompletionIds(EventStatus.ONGOING, CLOCK.instant())).thenReturn(List.of());
+        when(events.findByIdForUpdate(7L)).thenReturn(Optional.of(due));
 
-        service(events).advanceLifecycle();
+        new EventLifecycleService(events, new EventLifecycleTransitionService(events), CLOCK).advanceDueEvents();
 
         assertEquals(EventStatus.ONGOING, due.getStatus());
+        verify(events).findByIdForUpdate(7L);
         verify(events).expireWaitlistAtStart(7L, CLOCK.instant());
         verify(events).save(due);
+    }
+
+    @Test
+    void lifecycleRechecksStateAfterTakingTheEventLock() {
+        EventRepository events = mock(EventRepository.class);
+        Event event = event(EventStatus.COMPLETED, 9L);
+        when(events.findByIdForUpdate(7L)).thenReturn(Optional.of(event));
+
+        new EventLifecycleTransitionService(events).start(7L, CLOCK.instant());
+
+        assertEquals(EventStatus.COMPLETED, event.getStatus());
+        verify(events, never()).expireWaitlistAtStart(anyLong(), any());
+        verify(events, never()).save(any());
+    }
+
+    @Test
+    void capacityIncreaseRunsWaitlistPromotionInsideTheUpdateFlow() {
+        EventRepository events = mock(EventRepository.class);
+        WaitlistService waitlist = mock(WaitlistService.class);
+        Event published = event(EventStatus.PUBLISHED, 9L);
+        when(events.findByIdForUpdate(7L)).thenReturn(Optional.of(published));
+        when(events.countConfirmedSeats(7L)).thenReturn(12L);
+        when(events.save(any(Event.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        UpdateEventRequest request = new UpdateEventRequest("Sample", null, "Hall",
+                published.getEventDateTime(), published.getEndDate(), 25, 50, new BigDecimal("10.00"));
+
+        service(events, waitlist).update(7L, 9L, request);
+
+        verify(waitlist).promoteWhilePossible(published);
+    }
+
+    @Test
+    void capacityBelowConfirmedSeatsIsRejected() {
+        EventRepository events = mock(EventRepository.class);
+        WaitlistService waitlist = mock(WaitlistService.class);
+        Event published = event(EventStatus.PUBLISHED, 9L);
+        when(events.findByIdForUpdate(7L)).thenReturn(Optional.of(published));
+        when(events.countConfirmedSeats(7L)).thenReturn(21L);
+        UpdateEventRequest request = new UpdateEventRequest("Sample", null, "Hall",
+                published.getEventDateTime(), published.getEndDate(), 20, 50, new BigDecimal("10.00"));
+
+        ApiException error = assertThrows(ApiException.class, () -> service(events, waitlist).update(7L, 9L, request));
+
+        assertEquals("CAPACITY_BELOW_CONFIRMED", error.getCode());
+        verify(waitlist, never()).promoteWhilePossible(any());
+        verify(events, never()).save(any());
     }
 
     @Test
@@ -98,7 +158,11 @@ class EventLifecycleUnitTest {
     }
 
     private EventService service(EventRepository events) {
-        return new EventService(events, mock(UserRepository.class), properties(), CLOCK, mock(WaitlistService.class));
+        return service(events, mock(WaitlistService.class));
+    }
+
+    private EventService service(EventRepository events, WaitlistService waitlist) {
+        return new EventService(events, mock(UserRepository.class), properties(), CLOCK, waitlist);
     }
 
     private static Event event(EventStatus status, Long ownerId) {

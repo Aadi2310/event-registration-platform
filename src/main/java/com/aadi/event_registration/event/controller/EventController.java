@@ -10,10 +10,9 @@ import com.aadi.event_registration.event.dto.request.UpdateEventRequest;
 import com.aadi.event_registration.event.dto.response.EventResponse;
 import com.aadi.event_registration.event.dto.response.EventCancellationResponse;
 import com.aadi.event_registration.event.dto.response.EventAvailabilityResponse;
-import com.aadi.event_registration.event.service.EventCancellationService;
 import com.aadi.event_registration.event.service.EventService;
+import com.aadi.event_registration.event.service.EventCommandService;
 import com.aadi.event_registration.security.CustomUserDetails;
-import com.aadi.event_registration.audit.service.AuditLogService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -21,15 +20,13 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
-import org.springframework.transaction.annotation.Transactional;
 
 @RestController
 @RequestMapping("/api/events")
 @RequiredArgsConstructor
 public class EventController {
     private final EventService eventService;
-    private final EventCancellationService cancellationService;
-    private final AuditLogService audit;
+    private final EventCommandService commands;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -70,12 +67,9 @@ public class EventController {
     }
 
     @PatchMapping("/{id}/publish")
-    @Transactional
     public EventResponse publish(@PathVariable Long id, @AuthenticationPrincipal CustomUserDetails principal) {
         requireRole(principal, Role.ORGANISER);
-        EventResponse event = eventService.publish(id, principal.getId());
-        audit.record(principal.getId(), "EVENT_SUBMITTED_FOR_REVIEW", "EVENT", id, java.util.Map.of());
-        return event;
+        return commands.submitForReview(id, principal.getId());
     }
 
     @PatchMapping("/{id}/unpublish")
@@ -85,14 +79,11 @@ public class EventController {
     }
 
     @PatchMapping("/{id}/cancel")
-    @Transactional
     @ResponseStatus(HttpStatus.ACCEPTED)
     public EventCancellationResponse cancel(@PathVariable Long id, @Valid @RequestBody CancelEventRequest request,
                                              @AuthenticationPrincipal CustomUserDetails principal) {
         requireRole(principal, Role.ORGANISER);
-        EventCancellationResponse response = cancellationService.start(id, principal.getId(), principal.getRole(), request.reason());
-        audit.record(principal.getId(), "EVENT_CANCELLATION_STARTED", "EVENT", id, java.util.Map.of("reason", request.reason()));
-        return response;
+        return commands.cancel(id, principal.getId(), principal.getRole(), request.reason());
     }
 
     @DeleteMapping("/{id}")

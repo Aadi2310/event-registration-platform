@@ -12,17 +12,17 @@ import java.time.Duration;
 public class EventLifecycleScheduler {
     private static final Logger log = LoggerFactory.getLogger(EventLifecycleScheduler.class);
     private final RedisJobLock jobLock;
-    private final EventService eventService;
+    private final EventLifecycleService lifecycle;
 
-    public EventLifecycleScheduler(RedisJobLock jobLock, EventService eventService) {
+    public EventLifecycleScheduler(RedisJobLock jobLock, EventLifecycleService lifecycle) {
         this.jobLock = jobLock;
-        this.eventService = eventService;
+        this.lifecycle = lifecycle;
     }
 
     @Scheduled(fixedDelay = 60_000)
     public void advanceEvents() {
         try {
-            jobLock.run("event-lifecycle", Duration.ofMinutes(5), eventService::advanceLifecycle);
+            jobLock.run("event-lifecycle", Duration.ofMinutes(5), lifecycle::advanceDueEvents);
         } catch (RuntimeException failure) {
             log.warn("Event lifecycle job failed ({})", failure.getClass().getSimpleName());
         }
