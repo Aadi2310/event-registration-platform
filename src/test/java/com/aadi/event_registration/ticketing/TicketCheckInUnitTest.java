@@ -75,6 +75,34 @@ class TicketCheckInUnitTest {
         assertEquals("TICKET_CANCELLED", error.getCode());
     }
 
+    @Test
+    void checkInWindowIncludesItsExactStartAndEndBoundaries() {
+        TicketRepository tickets = mock(TicketRepository.class);
+        EntityManager entityManager = mock(EntityManager.class);
+        Ticket ticket = ticket(TicketStatus.CONFIRMED, EventStatus.PUBLISHED,
+                CLOCK.instant().plus(Duration.ofHours(2)), CLOCK.instant());
+        when(tickets.findByToken("ticket-token")).thenReturn(Optional.of(ticket));
+        when(entityManager.getReference(User.class, 33L)).thenReturn(User.builder().id(33L).build());
+        when(tickets.claimForCheckIn(eq(6L), eq(TicketStatus.CONFIRMED), eq(TicketStatus.USED),
+                eq(CLOCK.instant()), any(User.class))).thenReturn(1);
+
+        var response = service(tickets, entityManager).checkIn("ticket-token", 33L, Role.ADMIN);
+
+        assertEquals("CHECKED_IN", response.result());
+    }
+
+    @Test
+    void organiserWhoDoesNotOwnEventCannotCheckInTicket() {
+        TicketRepository tickets = mock(TicketRepository.class);
+        when(tickets.findByToken("ticket-token")).thenReturn(Optional.of(ticket(TicketStatus.CONFIRMED,
+                EventStatus.ONGOING, CLOCK.instant().minusSeconds(60), CLOCK.instant().plusSeconds(60))));
+
+        ApiException error = assertThrows(ApiException.class,
+                () -> service(tickets, mock(EntityManager.class)).checkIn("ticket-token", 33L, Role.ORGANISER));
+
+        assertEquals("NOT_EVENT_OWNER", error.getCode());
+    }
+
     private TicketService service(TicketRepository tickets, EntityManager entityManager) {
         AppProperties properties = new AppProperties("http://localhost",
                 new AppProperties.Jwt("01234567890123456789012345678901", Duration.ofMinutes(15), Duration.ofDays(7)),
