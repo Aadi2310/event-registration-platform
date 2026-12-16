@@ -16,6 +16,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.*;
 
 class EmailRetryServiceUnitTest {
@@ -54,6 +55,40 @@ class EmailRetryServiceUnitTest {
 
         assertEquals(5, retry.getAttempts());
         assertEquals(EmailRetryStatus.FAILED, retry.getStatus());
+    }
+
+    @Test
+    void successfulDeliveryMarksRetrySentAndEmptyQueueReturnsZero() throws Exception {
+        EmailRetryRepository repository = mock(EmailRetryRepository.class);
+        @SuppressWarnings("unchecked") ObjectProvider<EmailDeliveryService> provider = mock(ObjectProvider.class);
+        EmailDeliveryService delivery = mock(EmailDeliveryService.class);
+        when(provider.getObject()).thenReturn(delivery);
+        EmailRetry retry = retry(1);
+        retry.setLastError("temporary");
+        when(repository.findDueForUpdate(CLOCK.instant())).thenReturn(List.of(retry), List.of());
+        EmailRetryService service = new EmailRetryService(repository, properties(), CLOCK, provider);
+
+        assertEquals(1, service.processDue());
+        assertEquals(EmailRetryStatus.SENT, retry.getStatus());
+        assertNull(retry.getLastError());
+        assertEquals(0, service.processDue());
+        verify(delivery).sendStored("person@example.test", "Subject", "<p>body</p>");
+    }
+
+    @Test
+    void enqueueSetsConfiguredBackoffAndErrorText() {
+        EmailRetryRepository repository = mock(EmailRetryRepository.class);
+        @SuppressWarnings("unchecked") ObjectProvider<EmailDeliveryService> provider = mock(ObjectProvider.class);
+        EmailRetryService service = new EmailRetryService(repository, properties(), CLOCK, provider);
+
+        service.enqueue("person@example.test", "Subject", "body", new java.io.IOException("smtp"));
+
+        var captor = org.mockito.ArgumentCaptor.forClass(EmailRetry.class);
+        verify(repository).save(captor.capture());
+        assertEquals(1, captor.getValue().getAttempts());
+        assertEquals(EmailRetryStatus.PENDING, captor.getValue().getStatus());
+        assertEquals(CLOCK.instant().plus(Duration.ofMinutes(1)), captor.getValue().getNextRetryAt());
+        assertEquals("IOException", captor.getValue().getLastError());
     }
 
     private static EmailRetry retry(int attempts) {

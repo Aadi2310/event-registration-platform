@@ -103,6 +103,48 @@ class TicketCheckInUnitTest {
         assertEquals("NOT_EVENT_OWNER", error.getCode());
     }
 
+    @Test
+    void ticketReadAllowsBookingOwnerEventOwnerAndAdminOnly() {
+        TicketRepository tickets = mock(TicketRepository.class);
+        Ticket ticket = ticket(TicketStatus.CONFIRMED, EventStatus.PUBLISHED,
+                CLOCK.instant().plus(Duration.ofHours(1)), CLOCK.instant().plus(Duration.ofHours(2)));
+        ticket.setHolderEmail("holder@example.test");
+        ticket.getRegistration().getEvent().setTitle("Meetup");
+        ticket.getRegistration().getEvent().setVenue("Hall");
+        when(tickets.findByToken("ticket-token")).thenReturn(Optional.of(ticket));
+        TicketService service = service(tickets, mock(EntityManager.class));
+
+        assertEquals("Meetup", service.get("ticket-token", 12L, Role.ATTENDEE).event().title());
+        assertEquals(TicketStatus.CONFIRMED, service.get("ticket-token", 9L, Role.ORGANISER).status());
+        assertEquals("ticket-token", service.get("ticket-token", 99L, Role.ADMIN).qrPayload());
+        assertEquals("NOT_FOUND", assertThrows(ApiException.class,
+                () -> service.get("ticket-token", 99L, Role.ATTENDEE)).getCode());
+        when(tickets.findByToken("missing")).thenReturn(Optional.empty());
+        assertEquals("NOT_FOUND", assertThrows(ApiException.class,
+                () -> service.get("missing", 12L, Role.ATTENDEE)).getCode());
+    }
+
+    @Test
+    void lostCheckInClaimRereadsAndReturnsTheOriginalUsedTimestamp() {
+        TicketRepository tickets = mock(TicketRepository.class);
+        EntityManager entityManager = mock(EntityManager.class);
+        Ticket initial = ticket(TicketStatus.CONFIRMED, EventStatus.ONGOING,
+                CLOCK.instant().minusSeconds(60), CLOCK.instant().plusSeconds(60));
+        Ticket winner = ticket(TicketStatus.USED, EventStatus.ONGOING,
+                CLOCK.instant().minusSeconds(60), CLOCK.instant().plusSeconds(60));
+        winner.setUsedAt(CLOCK.instant().minusSeconds(4));
+        when(tickets.findByToken("ticket-token")).thenReturn(Optional.of(initial), Optional.of(winner));
+        when(entityManager.getReference(User.class, 33L)).thenReturn(User.builder().id(33L).build());
+        when(tickets.claimForCheckIn(anyLong(), eq(TicketStatus.CONFIRMED), eq(TicketStatus.USED),
+                eq(CLOCK.instant()), any(User.class))).thenReturn(0);
+
+        var response = service(tickets, entityManager).checkIn("ticket-token", 33L, Role.ADMIN);
+
+        assertEquals("ALREADY_CHECKED_IN", response.result());
+        assertEquals(winner.getUsedAt(), response.checkedInAt());
+        verify(entityManager).clear();
+    }
+
     private TicketService service(TicketRepository tickets, EntityManager entityManager) {
         AppProperties properties = new AppProperties("http://localhost",
                 new AppProperties.Jwt("01234567890123456789012345678901", Duration.ofMinutes(15), Duration.ofDays(7)),
@@ -119,6 +161,8 @@ class TicketCheckInUnitTest {
         User owner = User.builder().id(9L).name("Owner").email("owner@example.test").build();
         Event event = new Event();
         event.setId(5L);
+        event.setTitle("Event");
+        event.setVenue("Venue");
         event.setStatus(eventStatus);
         event.setEventDateTime(start);
         event.setEndDate(end);
