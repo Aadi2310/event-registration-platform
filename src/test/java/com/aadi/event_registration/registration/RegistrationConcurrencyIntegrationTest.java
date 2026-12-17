@@ -53,6 +53,31 @@ class RegistrationConcurrencyIntegrationTest extends IntegrationTestBase {
         assertEquals(1, tickets.findByRegistrationId(saved.getFirst().getId()).size());
     }
 
+    @Test
+    void fiftyConcurrentAttendeesRespectCapacityAndWaitlistLimits() throws Exception {
+        var scenario = RegistrationConcurrencyFixture.create(events, users, clock, 10, 5, 50);
+        List<Callable<Attempt>> operations = scenario.attendeeIds().stream()
+                .map(userId -> (Callable<Attempt>) () -> register(scenario.eventId(), userId))
+                .toList();
+
+        List<Attempt> attempts = runTogether(operations);
+
+        assertEquals(10, attempts.stream().filter(result -> result.succeeded()
+                && "CONFIRMED".equals(result.code())).count());
+        assertEquals(5, attempts.stream().filter(result -> result.succeeded()
+                && "WAITLISTED".equals(result.code())).count());
+        assertEquals(35, attempts.stream().filter(result -> "EVENT_FULL".equals(result.code())).count());
+        assertEquals(10, registrationRepository.countByEventIdAndStatus(scenario.eventId(), RegistrationStatus.CONFIRMED));
+        assertEquals(5, registrationRepository.countByEventIdAndStatus(scenario.eventId(), RegistrationStatus.WAITLISTED));
+        assertEquals(10L, events.countConfirmedSeats(scenario.eventId()));
+
+        var stored = registrationRepository.findByEventId(scenario.eventId(),
+                org.springframework.data.domain.PageRequest.of(0, 100)).getContent();
+        assertEquals(15, stored.size());
+        assertEquals(10, stored.stream().filter(registration -> registration.getStatus() == RegistrationStatus.CONFIRMED)
+                .mapToInt(registration -> tickets.findByRegistrationId(registration.getId()).size()).sum());
+    }
+
     private Attempt register(Long eventId, Long userId) {
         try {
             var result = registrations.register(eventId, userId, Role.ATTENDEE, new RegisterForEventRequest(null));
@@ -63,12 +88,16 @@ class RegistrationConcurrencyIntegrationTest extends IntegrationTestBase {
     }
 
     private static List<Attempt> runTogether(int workers, Callable<Attempt> operation) throws Exception {
-        ExecutorService pool = Executors.newFixedThreadPool(workers);
-        CountDownLatch ready = new CountDownLatch(workers);
+        return runTogether(java.util.Collections.nCopies(workers, operation));
+    }
+
+    private static List<Attempt> runTogether(List<Callable<Attempt>> operations) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(operations.size());
+        CountDownLatch ready = new CountDownLatch(operations.size());
         CountDownLatch start = new CountDownLatch(1);
-        List<Future<Attempt>> futures = new ArrayList<>(workers);
+        List<Future<Attempt>> futures = new ArrayList<>(operations.size());
         try {
-            for (int index = 0; index < workers; index++) {
+            for (Callable<Attempt> operation : operations) {
                 futures.add(pool.submit(() -> {
                     ready.countDown();
                     if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Start gate timed out");
@@ -78,7 +107,7 @@ class RegistrationConcurrencyIntegrationTest extends IntegrationTestBase {
             boolean allReady = ready.await(10, TimeUnit.SECONDS);
             start.countDown();
             assertTrue(allReady, "All workers must be ready before registration starts");
-            List<Attempt> results = new ArrayList<>(workers);
+            List<Attempt> results = new ArrayList<>(operations.size());
             for (Future<Attempt> future : futures) results.add(future.get(30, TimeUnit.SECONDS));
             return results;
         } finally {
