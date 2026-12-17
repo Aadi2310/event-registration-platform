@@ -260,6 +260,14 @@ Focused service tests can run without containers:
 ./mvnw.cmd "-Dtest=AuthSecurityUnitTest,EventLifecycleUnitTest,RegistrationCoreUnitTest,WaitlistPromotionUnitTest,TicketCheckInUnitTest,EmailRetryServiceUnitTest" test
 ```
 
+The registration concurrency checks cover one attendee racing multiple requests and 50 attendees competing for 10 seats plus a 5-person waitlist. Run those Testcontainers checks alone with:
+
+```powershell
+./mvnw.cmd "-Dtest=RegistrationConcurrencyIntegrationTest" "-Djacoco.skip=true" verify
+```
+
+The full `verify` run includes these checks and enforces the service coverage threshold across the complete test suite.
+
 Frontend production assets can be built with:
 
 ```powershell
