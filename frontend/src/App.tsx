@@ -5,14 +5,15 @@ import { AppLayout, Loading, RequireRole } from './components/Layout'
 const AdminModerationPage = lazy(() => import('./pages/AdminModerationPage').then(m => ({ default: m.AdminModerationPage })))
 const AuthPage = lazy(() => import('./pages/AuthPage').then(m => ({ default: m.AuthPage })))
 const CreateEventPage = lazy(() => import('./pages/CreateEventPage').then(m => ({ default: m.CreateEventPage })))
-const DiscoverPage = lazy(() => import('./pages/DiscoverPage').then(m => ({ default: m.DiscoverPage })))
+const BrevoLandingPage = lazy(() => import('./pages/BrevoLandingPage'))
 const EventDetailPage = lazy(() => import('./pages/EventDetailPage').then(m => ({ default: m.EventDetailPage })))
 const MyTicketsPage = lazy(() => import('./pages/MyTicketsPage').then(m => ({ default: m.MyTicketsPage })))
 const OrganiserDashboardPage = lazy(() => import('./pages/OrganiserDashboardPage').then(m => ({ default: m.OrganiserDashboardPage })))
 
 export function App() {
-  return <Suspense fallback={<Loading label="Opening Vento…"/>}><Routes><Route element={<AppLayout/>}>
-    <Route path="/" element={<DiscoverPage/>}/>
+  return <Suspense fallback={<Loading label="Opening Vento…"/>}><Routes>
+    <Route path="/" element={<BrevoLandingPage/>}/>
+    <Route element={<AppLayout/>}>
     <Route path="/events/:id" element={<EventDetailPage/>}/>
     <Route path="/login" element={<AuthPage/>}/>
     <Route path="/register" element={<AuthPage mode="register"/>}/>
