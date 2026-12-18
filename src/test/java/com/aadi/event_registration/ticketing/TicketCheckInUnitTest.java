@@ -92,6 +92,20 @@ class TicketCheckInUnitTest {
     }
 
     @Test
+    void confirmedTicketOutsideCheckInWindowIsRejected() {
+        TicketRepository tickets = mock(TicketRepository.class);
+        Ticket ticket = ticket(TicketStatus.CONFIRMED, EventStatus.PUBLISHED,
+                CLOCK.instant().plus(Duration.ofHours(3)), CLOCK.instant().plus(Duration.ofHours(5)));
+        when(tickets.findByToken("ticket-token")).thenReturn(Optional.of(ticket));
+
+        ApiException error = assertThrows(ApiException.class,
+                () -> service(tickets, mock(EntityManager.class)).checkIn("ticket-token", 33L, Role.ADMIN));
+
+        assertEquals("CHECKIN_WINDOW_CLOSED", error.getCode());
+        verify(tickets, never()).claimForCheckIn(anyLong(), any(), any(), any(), any());
+    }
+
+    @Test
     void organiserWhoDoesNotOwnEventCannotCheckInTicket() {
         TicketRepository tickets = mock(TicketRepository.class);
         when(tickets.findByToken("ticket-token")).thenReturn(Optional.of(ticket(TicketStatus.CONFIRMED,

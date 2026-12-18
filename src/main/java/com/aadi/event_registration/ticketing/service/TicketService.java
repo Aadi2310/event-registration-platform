@@ -16,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -46,7 +47,7 @@ public class TicketService {
         return TicketView.from(ticket);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public CheckInResponse checkIn(String token, Long userId, Role role) {
         Ticket ticket = tickets.findByToken(token).orElseThrow(TicketService::notFound);
         Registration registration = ticket.getRegistration();
