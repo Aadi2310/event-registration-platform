@@ -1,0 +1,15 @@
+@font-face {
+  font-family: 'Tomato Grotesk';
+  src: url('https://assets.21st.dev/42nd/studio/daec67e4b6071ea2efa2840a041ff255593936dd30a7cf0bf88abe16e72bf098/assets/a9949784d907d5c6-s.p.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}@scope (.awards-and-recognition-root) {:scope {
+    isolation: isolate;
+    box-sizing: border-box;
+  }* { box-sizing: border-box; }:scope { margin: 0; background: #fff; color: #1b1b1b; }.awards { max-width: 1200px; margin: 0 auto; overflow: hidden; border-radius: 0 0 40px 0; }.awards-panel { display: flex; flex-direction: column; align-items: center; gap: 40px; padding: 40px; border-radius: 40px 0 0 0; background: #fffaeb; }h2 { margin: 0; max-width: 760px; font: 600 22px/24px 'Tomato Grotesk', Arial, sans-serif; text-align: center; }.award-badges { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 40px; width: 100%; }.award-badges img { display: block; width: 120px; height: 120px; max-width: 100%; object-fit: contain; }@media (max-width: 1023px) {
+  .awards { margin-inline: 32px; border-bottom-right-radius: 20px; }
+  .awards-panel { padding: 32px; gap: 24px; border-top-left-radius: 20px; }
+  h2 { font-size: 20px; }
+  .award-badges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; width: auto; max-width: 100%; }
+}@media (max-width: 639px) { .award-badges { grid-template-columns: repeat(2, minmax(0, 1fr)); } }@media (max-width: 374px) { .award-badges { grid-template-columns: 1fr; } }
+}
