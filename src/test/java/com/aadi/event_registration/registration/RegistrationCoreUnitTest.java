@@ -169,10 +169,64 @@ class RegistrationCoreUnitTest {
     }
 
     @Test
+    void teamMemberWithAnotherActiveRegistrationIsRejected() {
+        EventRepository eventRepo = mock(EventRepository.class);
+        RegistrationRepository registrations = mock(RegistrationRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        when(eventRepo.findByIdForUpdate(5L)).thenReturn(Optional.of(event(EventStatus.PUBLISHED)));
+        when(users.findById(7L)).thenReturn(Optional.of(user()));
+        when(registrations.existsByUserIdAndEventIdAndStatusIn(eq(7L), eq(5L), anyCollection())).thenReturn(false);
+        User existingAttendee = User.builder().id(55L).email("member@example.test").build();
+        when(users.findByEmail("member@example.test")).thenReturn(Optional.of(existingAttendee));
+        when(registrations.existsByUserIdAndEventIdAndStatusIn(eq(55L), eq(5L), anyCollection())).thenReturn(true);
+
+        ApiException error = assertThrows(ApiException.class, () -> service(eventRepo, registrations, users,
+                mock(TicketRepository.class), mock(WaitlistService.class)).register(5L, 7L, Role.ATTENDEE,
+                new RegisterForEventRequest(List.of(new TeamMemberRequest("Member", "member@example.test")))));
+
+        assertEquals("DUPLICATE_MEMBER", error.getCode());
+        verify(registrations, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void teamMemberWithAnActiveTicketIsRejected() {
+        EventRepository eventRepo = mock(EventRepository.class);
+        RegistrationRepository registrations = mock(RegistrationRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        TicketRepository tickets = mock(TicketRepository.class);
+        when(eventRepo.findByIdForUpdate(5L)).thenReturn(Optional.of(event(EventStatus.PUBLISHED)));
+        when(users.findById(7L)).thenReturn(Optional.of(user()));
+        when(registrations.existsByUserIdAndEventIdAndStatusIn(eq(7L), eq(5L), anyCollection())).thenReturn(false);
+        when(users.findByEmail("member@example.test")).thenReturn(Optional.empty());
+        when(tickets.countActiveTicketEmails(eq(5L), anyList(), anyList())).thenReturn(1L);
+
+        ApiException error = assertThrows(ApiException.class, () -> service(eventRepo, registrations, users,
+                tickets, mock(WaitlistService.class)).register(5L, 7L, Role.ATTENDEE,
+                new RegisterForEventRequest(List.of(new TeamMemberRequest("Member", "member@example.test")))));
+
+        assertEquals("DUPLICATE_MEMBER", error.getCode());
+        verify(registrations, never()).saveAndFlush(any());
+    }
+
+    @Test
     void registrationAtTheExactStartInstantIsRejected() {
         EventRepository eventRepo = mock(EventRepository.class);
         Event event = event(EventStatus.PUBLISHED);
         event.setEventDateTime(CLOCK.instant());
+        when(eventRepo.findByIdForUpdate(5L)).thenReturn(Optional.of(event));
+
+        ApiException error = assertThrows(ApiException.class, () -> service(eventRepo,
+                mock(RegistrationRepository.class), mock(UserRepository.class), mock(TicketRepository.class),
+                mock(WaitlistService.class)).register(5L, 7L, Role.ATTENDEE, new RegisterForEventRequest(null)));
+
+        assertEquals("EVENT_ALREADY_STARTED", error.getCode());
+    }
+
+    @Test
+    void registrationAfterTheStartInstantIsRejected() {
+        EventRepository eventRepo = mock(EventRepository.class);
+        Event event = event(EventStatus.PUBLISHED);
+        event.setEventDateTime(CLOCK.instant().minusNanos(1));
         when(eventRepo.findByIdForUpdate(5L)).thenReturn(Optional.of(event));
 
         ApiException error = assertThrows(ApiException.class, () -> service(eventRepo,

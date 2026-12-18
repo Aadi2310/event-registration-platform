@@ -56,9 +56,9 @@ final class RegistrationConcurrencyFixture {
                         .build())
                 .toList());
         users.flush();
-        return new Scenario(event.getId(), attendees.stream().map(User::getId).toList());
+        return new Scenario(event.getId(), organiser.getId(), attendees.stream().map(User::getId).toList());
     }
 
-    record Scenario(Long eventId, List<Long> attendeeIds) {}
+    record Scenario(Long eventId, Long organiserId, List<Long> attendeeIds) {}
     private record InstantRange(java.time.Instant start, java.time.Instant end) {}
 }
