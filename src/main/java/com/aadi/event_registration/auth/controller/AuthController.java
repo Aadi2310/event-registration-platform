@@ -7,8 +7,6 @@ import com.aadi.event_registration.auth.dto.request.RegisterRequest;
 import com.aadi.event_registration.auth.dto.request.ResetPasswordRequest;
 import com.aadi.event_registration.auth.dto.response.LoginResponse;
 import com.aadi.event_registration.auth.dto.response.RegisterResponse;
-import com.aadi.event_registration.auth.dto.response.UserResponse;
-import com.aadi.event_registration.security.CustomUserDetails;
 import com.aadi.event_registration.auth.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -19,7 +17,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 
 import java.util.Map;
 
@@ -42,12 +39,6 @@ public class AuthController {
     @PostMapping("/login")
     public LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest servletRequest) {
         return userService.login(request, servletRequest.getRemoteAddr());
-    }
-
-    @Deprecated
-    @GetMapping("/me")
-    public UserResponse legacyMe(@AuthenticationPrincipal CustomUserDetails principal) {
-        return new UserResponse(principal.getId(), null, principal.getEmail(), principal.getRole());
     }
 
     @GetMapping("/verify-email")
