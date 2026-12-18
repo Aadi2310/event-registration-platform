@@ -33,15 +33,15 @@ export function EventDetailPage() {
     finally { setSubmitting(false) }
   }
   if (loading) return <Loading/>
-  if (error && !event) return <div className="wrap detail-wrap"><ErrorState message={error} retry={load}/><Link className="text-button" to="/"><ArrowLeft size={15}/> Back to events</Link></div>
+  if (error && !event) return <div className="wrap detail-wrap"><ErrorState message={error} retry={load}/><Link className="text-button" to="/events"><ArrowLeft size={15}/> Back to events</Link></div>
   if (!event) return null
   const date = new Date(event.eventDateTime), soldOut = !!availability && availability.remainingSeats <= 0 && availability.waitlistedRegistrations >= event.waitlistCap
   return <div className="wrap detail-wrap">
-    <Link to="/" className="back-link"><ArrowLeft size={16}/> All experiences</Link>
+    <Link to="/events" className="back-link"><ArrowLeft size={16}/> All experiences</Link>
     <div className="detail-layout">
       <article className="detail-main">
         <div className="detail-cover" style={{ backgroundImage: event.coverImageUrl ? `linear-gradient(0deg,rgba(17,24,21,.34),transparent 62%),url(${event.coverImageUrl})` : undefined }}><div className="cover-deco">✳</div><Pill tone="pink">{event.category || 'Experience'}</Pill></div>
-        <div className="detail-copy"><span className="eyebrow">A VENTO EXPERIENCE</span><h1>{event.title}</h1><div className="detail-facts"><span><CalendarDays size={17}/>{date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</span><span><Clock3 size={17}/>{date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span><span><MapPin size={17}/>{event.venue}</span></div>
+        <div className="detail-copy"><span className="eyebrow">A FESTORA EXPERIENCE</span><h1>{event.title}</h1><div className="detail-facts"><span><CalendarDays size={17}/>{date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</span><span><Clock3 size={17}/>{date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span><span><MapPin size={17}/>{event.venue}</span></div>
           <div className="detail-rule"/><h2>About this experience</h2><p className="long-copy">{event.description || 'Come together for a thoughtful, hands-on experience. Meet your host, learn something new, and leave with a story to tell.'}</p>
           {reviews.length > 0 && <section className="event-reviews"><div className="event-reviews-head"><div><span className="eyebrow">KIND WORDS FROM THE COMMUNITY</span><h2>Attendee reviews</h2></div><div className="rating-total"><Star size={17} fill="currentColor"/>{(reviews.reduce((sum, item) => sum + item.rating, 0) / reviews.length).toFixed(1)}<small>({reviews.length})</small></div></div>{reviews.slice(0,4).map(review => <article key={review.id}><div className="review-stars-small">{'★'.repeat(review.rating)}<span>{'★'.repeat(5-review.rating)}</span></div><p>{review.comment || 'A lovely experience.'}</p><small>{review.attendeeName}</small></article>)}</section>}
           <div className="host-card"><div className="host-avatar">{event.organiser.name.slice(0,1)}</div><div><span className="eyebrow">YOUR HOST</span><strong>{event.organiser.name}</strong><span>Creating good moments, one gathering at a time.</span></div><button className="button button-outline button-small" onClick={() => window.location.href = `mailto:${event.organiser.email}`}>Contact host</button></div>

@@ -1,5 +1,6 @@
 import { ArrowRight, ArrowUpRight, Search, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { EventCard } from '../components/EventCard'
 import { ErrorState, Loading } from '../components/Layout'
@@ -25,6 +26,6 @@ export function DiscoverPage() {
       {loading ? <Loading label="Finding lovely things near you…"/> : error ? <ErrorState message={error} retry={load}/> : events.length ? <div className="event-grid">{events.map((event, i) => <EventCard key={event.id} event={event} index={i}/>)}</div> : <div className="empty-state"><span>✳</span><h3>No events found just yet</h3><p>Try another category or check back soon for new experiences.</p></div>}
       {events.length > 0 && <div className="center-action"><button className="button button-outline" onClick={() => setSearch('')}>Explore all experiences <ArrowRight size={15}/></button></div>}
     </section>
-    <section className="host-banner wrap"><div className="host-symbol">✳</div><div><span className="eyebrow">HAVE SOMETHING TO SHARE?</span><h2>Make a little space for <em>your people.</em></h2><p>Bring your next workshop, supper club, or idea to life with Vento.</p></div><a className="button button-light" href="/login">Host an event <ArrowRight size={16}/></a></section>
+    <section className="host-banner wrap"><div className="host-symbol">✳</div><div><span className="eyebrow">HAVE SOMETHING TO SHARE?</span><h2>Make a little space for <em>your people.</em></h2><p>Bring your next workshop, supper club, or idea to life with Festora.</p></div><Link className="button button-light" to="/register">Host an event <ArrowRight size={16}/></Link></section>
   </>
 }
